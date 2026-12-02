@@ -76,7 +76,11 @@ checks: write         # publish Garnet record ready on the PR head
 
 The installation permission screen is authoritative for the App's requested grants.
 
-The GitHub App publishes `Garnet record ready` on eligible PR heads when the installation has the [Checks read/write grant](https://docs.garnet.ai/security#github-app-permissions). The Action workflow does not need `checks: write`. The check concludes `success` for a finalized record, including one with new behavior, or `neutral` if the record is incomplete or unavailable. GitHub accepts both conclusions for required checks. To require readiness alongside CI in branch protection or a ruleset, see [Auto-merge with GitHub](https://docs.garnet.ai/guides/auto-merge).
+The GitHub App publishes `Garnet record ready` on eligible PR heads when the installation has the [Checks read/write grant](https://docs.garnet.ai/security#github-app-permissions). The Action workflow does not need `checks: write`.
+
+The check can show `in_progress` while recording. It concludes `success` for a finalized record, including one with new behavior, or `neutral` if the record is incomplete or unavailable. Read the title to distinguish those results, and follow **Details** to the App comment when available. See the [check reference](https://docs.garnet.ai/reference/checks#garnet-record-ready).
+
+GitHub accepts both conclusions for required checks. To require readiness alongside CI in branch protection or a ruleset, see [Auto-merge with GitHub](https://docs.garnet.ai/guides/auto-merge).
 
 ### 2. Add one pinned step after checkout
 
