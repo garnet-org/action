@@ -92,15 +92,17 @@ const JIBRIL_READY_POLL_INTERVAL_MS = 200
 // exercised from a branch that has credentials.
 const FORCE_RELAY_ENV = "GARNET_ACTION_FORCE_RUN_ARTIFACT"
 
-// This function is the main entry point for the script.
-// Returns true when Jibril started successfully, false otherwise.
-export async function run() {
+/**
+ * @param {string} projectToken
+ * @returns {Promise<boolean>} Whether Jibril started successfully.
+ */
+export async function run(projectToken) {
     let tmpDir = ""
     /** @type {StartContext} */
     const startContext = { apiURL: "", agentToken: "" }
     try {
         // Get the variables from the environment.
-        const TOKEN = getEnv("GARNET_API_TOKEN").trim()
+        const TOKEN = projectToken.trim()
         const API = validateApiURL(getEnv("GARNET_API_URL", "https://api.garnet.ai"))
         startContext.apiURL = API
         let JIBRILVER = resolveJibrilVersion(getEnv("JIBRIL_VERSION", ""), getEnv("GITHUB_ACTION_REF", ""))
@@ -145,9 +147,6 @@ export async function run() {
         }
 
         // Prevent accidental leakage of tokens in logs.
-        if (TOKEN !== "") {
-            core.setSecret(TOKEN)
-        }
         if (controlPlaneAuth.workflowToken !== "") {
             core.setSecret(controlPlaneAuth.workflowToken)
         }
@@ -276,6 +275,9 @@ export async function run() {
 
             try {
                 const createdAgent = await controlPlaneClient.createAgent(createAgentInput)
+                if (TOKEN !== "" && (createdAgent.id.includes(TOKEN) || createdAgent.agent_token.includes(TOKEN))) {
+                    throw new Error("Control plane included the project token in the agent registration response")
+                }
                 AGENT_ID = createdAgent.id
                 AGENT_TOKEN = createdAgent.agent_token
             } catch (error) {
@@ -312,6 +314,9 @@ export async function run() {
                     workflow_name: WORKFLOW,
                 })
 
+                if (TOKEN !== "" && networkPolicyYaml.includes(TOKEN)) {
+                    throw new Error("Control plane included the project token in the network policy")
+                }
                 validateNetworkPolicyYAML(networkPolicyYaml)
                 await fs.writeFile(netpolicyPath, networkPolicyYaml)
             } catch (error) {
@@ -331,7 +336,6 @@ export async function run() {
 
         // Set the environment variables for Jibril.
         process.env.GARNET_API_URL = API
-        process.env.GARNET_API_TOKEN = TOKEN
         process.env.GARNET_AGENT_TOKEN = AGENT_TOKEN
         process.env.GITHUB_WORKFLOW_FILE = getWorkflowFilePath()
 
@@ -340,7 +344,6 @@ export async function run() {
 
         const garnetCredentialLines = buildGarnetCredentialLines({
             relayMode,
-            apiToken: TOKEN,
             agentToken: AGENT_TOKEN,
         })
 
@@ -574,7 +577,6 @@ TimeoutStopSec=${stopTimeoutValue}
 /**
  * @typedef {{
  *   relayMode: boolean
- *   apiToken: string
  *   agentToken: string
  * }} GarnetCredentialLinesInput
  */
@@ -592,7 +594,7 @@ export function buildGarnetCredentialLines(input) {
         return ""
     }
 
-    return `GARNET_API_TOKEN=${input.apiToken}\nGARNET_AGENT_TOKEN=${input.agentToken}\n`
+    return `GARNET_AGENT_TOKEN=${input.agentToken}\n`
 }
 
 /**
@@ -1299,7 +1301,9 @@ const JIBRIL_PRESERVED_ENV_NAME_PATTERN = /^(?:(?:GARNET|JIBRIL|GITHUB|RUNNER|AI
  */
 export function buildSudoPreserveEnvFlag(env = process.env) {
     const names = Object.keys(env)
-        .filter(name => env[name] !== undefined && JIBRIL_PRESERVED_ENV_NAME_PATTERN.test(name))
+        .filter(
+            name => name !== "GARNET_API_TOKEN" && env[name] !== undefined && JIBRIL_PRESERVED_ENV_NAME_PATTERN.test(name),
+        )
         .sort()
 
     if (names.length === 0) {

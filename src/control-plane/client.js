@@ -291,7 +291,9 @@ export class ControlPlaneClient {
             response = await fetch(requestURL, requestInit)
         } catch (error) {
             const reason = error instanceof Error ? error.message : String(error)
-            throw new Error(`Control plane request failed: ${options.method} ${options.path} (network error: ${reason})`)
+            throw new Error(
+                `Control plane request failed: ${options.method} ${options.path} (network error: ${this.redactProjectToken(reason)})`,
+            )
         }
 
         const responseText = await response.text()
@@ -302,9 +304,14 @@ export class ControlPlaneClient {
             }
         }
 
-        const detail = getApiErrorDetail(responseText)
+        const detail = this.redactProjectToken(getApiErrorDetail(responseText))
         const statusDetail = detail === "" ? `HTTP ${response.status}` : `HTTP ${response.status}: ${detail}`
         throw new Error(`Control plane request failed: ${options.method} ${options.path} (${statusDetail})`)
+    }
+
+    /** @param {string} value */
+    redactProjectToken(value) {
+        return this.projectToken === "" ? value : value.replaceAll(this.projectToken, "***")
     }
 }
 

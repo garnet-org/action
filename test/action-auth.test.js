@@ -199,7 +199,8 @@ test("gate: sudo commands do not pass -E and only preserve Jibril/GitHub env var
     const env = {
         GARNET_API_URL: "https://api.garnet.ai",
         GARNET_AGENT_TOKEN: "agent-secret-token",
-        GARNET_API_TOKEN: "",
+        GARNET_API_TOKEN: "fixture-project-token",
+        INPUT_API_TOKEN: "fixture-project-token",
         GITHUB_ACTIONS: "true",
         GITHUB_WORKFLOW: "CI",
         GITHUB_TOKEN: "ghs_secret",
@@ -230,7 +231,7 @@ test("gate: sudo commands do not pass -E and only preserve Jibril/GitHub env var
     const flag = buildSudoPreserveEnvFlag(env)
     assert.equal(
         flag,
-        "--preserve-env=AI_ENABLED,CI,DEBUG,GARNET_AGENT_TOKEN,GARNET_API_TOKEN,GARNET_API_URL,GITHUB_ACTIONS,GITHUB_TOKEN,GITHUB_WORKFLOW,JIBRIL_JSONPROFILER_FILE,RUNNER_OS",
+        "--preserve-env=AI_ENABLED,CI,DEBUG,GARNET_AGENT_TOKEN,GARNET_API_URL,GITHUB_ACTIONS,GITHUB_TOKEN,GITHUB_WORKFLOW,JIBRIL_JSONPROFILER_FILE,RUNNER_OS",
     )
     assert.ok(!flag.includes("agent-secret-token"), "flag must carry variable names only, never secret values")
     assert.ok(!flag.includes("ghs_secret"), "flag must carry variable names only, never secret values")

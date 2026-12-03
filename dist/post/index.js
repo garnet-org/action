@@ -84378,6 +84378,18 @@ async function getProfileSha() {
   return getEnv("GITHUB_SHA")
 }
 
+;// CONCATENATED MODULE: ./src/project-token.js
+
+
+/** @returns {string} */
+function takeProjectTokenInput() {
+    const token = getInput("api_token")
+    delete process.env.INPUT_API_TOKEN
+    delete process.env.GARNET_API_TOKEN
+    if (token !== "") setSecret(token)
+    return token
+}
+
 // EXTERNAL MODULE: external "node:path"
 var external_node_path_ = __nccwpck_require__(76760);
 ;// CONCATENATED MODULE: ./node_modules/@actions/artifact/lib/internal/shared/config.js
@@ -154548,7 +154560,9 @@ class ControlPlaneClient {
             response = await fetch(requestURL, requestInit)
         } catch (error) {
             const reason = error instanceof Error ? error.message : String(error)
-            throw new Error(`Control plane request failed: ${options.method} ${options.path} (network error: ${reason})`)
+            throw new Error(
+                `Control plane request failed: ${options.method} ${options.path} (network error: ${this.redactProjectToken(reason)})`,
+            )
         }
 
         const responseText = await response.text()
@@ -154559,9 +154573,14 @@ class ControlPlaneClient {
             }
         }
 
-        const detail = getApiErrorDetail(responseText)
+        const detail = this.redactProjectToken(getApiErrorDetail(responseText))
         const statusDetail = detail === "" ? `HTTP ${response.status}` : `HTTP ${response.status}: ${detail}`
         throw new Error(`Control plane request failed: ${options.method} ${options.path} (${statusDetail})`)
+    }
+
+    /** @param {string} value */
+    redactProjectToken(value) {
+        return this.projectToken === "" ? value : value.replaceAll(this.projectToken, "***")
     }
 }
 
@@ -157878,6 +157897,7 @@ function buildRecordingContext(observations) {
 
 
 
+
 /** @typedef {import("./post-profile-state.js").LoadedProfile} LoadedProfile */
 /** @typedef {import("./post-profile-state.js").ProfileResult} ProfileResult */
 /** @typedef {import("./post-profile-state.js").RootFileStat} RootFileStat */
@@ -157945,6 +157965,7 @@ async function run() {
     }
 
     try {
+        const projectToken = takeProjectTokenInput()
         const jibrilStarted = getState("jibrilStarted") === "true"
         const agentID = getState("agentID")
         const agentToken = getState("agentToken")
@@ -158044,7 +158065,7 @@ async function run() {
         const relayProfile = profile === null ? null : profile.raw
 
         if (profile !== null) {
-            const envelopeID = await resolveProfileEnvelopeID(agentID)
+            const envelopeID = await resolveProfileEnvelopeID(agentID, projectToken)
             if (envelopeID !== "") {
                 // The raw on-disk Jibril profile has no control-plane envelope
                 // ID; wrapping it threads the ID into every render so the
@@ -158358,15 +158379,15 @@ function toAgentStoppedJobStatus(value) {
  * any missing credential, missing agent, ambiguity, or request failure
  * returns "" and the render keeps its existing linkless behavior.
  * @param {string} agentID
+ * @param {string} projectToken
  * @returns {Promise<string>}
  */
-async function resolveProfileEnvelopeID(agentID) {
+async function resolveProfileEnvelopeID(agentID, projectToken) {
     if (agentID === "") {
         return ""
     }
 
     const baseURL = resolveControlPlaneBaseURL()
-    const projectToken = firstNonEmptyString(getInput("api_token"), shared_getEnv("GARNET_API_TOKEN"))
     const workflowToken = projectToken === "" ? await resolvePostWorkflowToken(baseURL) : ""
     if (projectToken === "" && workflowToken === "") {
         return ""
