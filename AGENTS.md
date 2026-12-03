@@ -43,3 +43,15 @@
 - `test/wording-gate.test.js` holds the Step Summary goldens, the vendored copy, README, action.yaml and agent rules to the current wording: no emoji, no outcome words, "unchanged" never appears, "(Cloud IMDS)", no resolver note, "Capture is best-effort.".
 - "Execution Profile" names the Garnet page; in the Step Summary it appears only in the CTA and the Profile row.
 - Detection labels are off by default on every surface and come back only with the `show_detections` input.
+
+## Releases and the Jibril pin
+- The action pins Jibril itself (`JIBRIL_STABLE_VERSION` in `src/action.js`), bumped only by explicit commits such as the scheduled update PR. A root eBPF binary must never change under an action ref that did not change. Consumer workflows, docs and examples never set `jibril_version` by hand.
+- The floating `v2` tag is the low-friction upgrade channel. SHA-pinning is the documented posture for security-conscious consumers, and Dependabot bumps their pins.
+- In every workflow, snippet and example, `actions/checkout` runs first and `garnet-org/action` immediately after it, pinned to the latest release.
+- Before any merge, tag move or release, read pnpm/pnpm's live workflow for the exact action ref it uses, resolve what that ref runs today (including its Jibril version), and state the impact. Moving a tag does not change a SHA-pinned consumer until it bumps.
+
+## Auth in workflows
+- OIDC path (no `api_token`): the job needs `permissions: contents: read, id-token: write`, set per job under a top-level `permissions: {}`. Without it the action falls back to a local-only record. Check the run log for `Using OIDC workflow token for control-plane requests`.
+- Explicit-token path: pass `api_token: ${{ secrets.GARNET_API_TOKEN }}`; `id-token: write` is not needed.
+- Pull requests from forks receive neither; never fail the job on that.
+- Rendered output is read through GitHub's real Markdown at desktop and about 390px before calling it done.
