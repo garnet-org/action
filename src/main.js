@@ -1,6 +1,7 @@
 import * as core from "@actions/core"
 import * as os from "node:os"
 import { resolveStopTimeoutSeconds, run } from "./action.js"
+import { takeProjectTokenInput } from "./project-token.js"
 import { buildReportLink } from "./report-link.js"
 import { firstNonEmptyString, getEnv, isSupportedArch, isSupportedPlatform } from "./shared.js"
 
@@ -26,6 +27,8 @@ async function main() {
     }
 
     try {
+        const projectToken = takeProjectTokenInput()
+
         // Save debug state for later retrieval.
         const debug = core.getInput("debug") === "true"
         core.saveState("debug", debug ? "true" : "")
@@ -41,9 +44,6 @@ async function main() {
 
         const githubToken = core.getInput("github_token")
         core.saveState("githubToken", githubToken)
-
-        // Set inputs as environment variables for the action
-        process.env.GARNET_API_TOKEN = core.getInput("api_token")
 
         // gh attestation verify reads GITHUB_TOKEN during binary verification;
         // the post step reads the saved state to resolve the job status.
@@ -91,7 +91,7 @@ async function main() {
         core.saveState("profilerFile", profilerFile)
         core.saveState("jsonProfilerFile", jsonProfilerFile)
 
-        const jibrilStarted = await run()
+        const jibrilStarted = await run(projectToken)
         if (jibrilStarted) {
             core.saveState("jibrilStarted", "true")
         }

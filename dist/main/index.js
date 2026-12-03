@@ -42195,7 +42195,9 @@ class ControlPlaneClient {
             response = await fetch(requestURL, requestInit)
         } catch (error) {
             const reason = error instanceof Error ? error.message : String(error)
-            throw new Error(`Control plane request failed: ${options.method} ${options.path} (network error: ${reason})`)
+            throw new Error(
+                `Control plane request failed: ${options.method} ${options.path} (network error: ${this.redactProjectToken(reason)})`,
+            )
         }
 
         const responseText = await response.text()
@@ -42206,9 +42208,14 @@ class ControlPlaneClient {
             }
         }
 
-        const detail = getApiErrorDetail(responseText)
+        const detail = this.redactProjectToken(getApiErrorDetail(responseText))
         const statusDetail = detail === "" ? `HTTP ${response.status}` : `HTTP ${response.status}: ${detail}`
         throw new Error(`Control plane request failed: ${options.method} ${options.path} (${statusDetail})`)
+    }
+
+    /** @param {string} value */
+    redactProjectToken(value) {
+        return this.projectToken === "" ? value : value.replaceAll(this.projectToken, "***")
     }
 }
 
@@ -43497,15 +43504,17 @@ const JIBRIL_READY_POLL_INTERVAL_MS = 200
 // exercised from a branch that has credentials.
 const FORCE_RELAY_ENV = "GARNET_ACTION_FORCE_RUN_ARTIFACT"
 
-// This function is the main entry point for the script.
-// Returns true when Jibril started successfully, false otherwise.
-async function run() {
+/**
+ * @param {string} projectToken
+ * @returns {Promise<boolean>} Whether Jibril started successfully.
+ */
+async function run(projectToken) {
     let tmpDir = ""
     /** @type {StartContext} */
     const startContext = { apiURL: "", agentToken: "" }
     try {
         // Get the variables from the environment.
-        const TOKEN = getEnv("GARNET_API_TOKEN").trim()
+        const TOKEN = projectToken.trim()
         const API = validateApiURL(getEnv("GARNET_API_URL", "https://api.garnet.ai"))
         startContext.apiURL = API
         let JIBRILVER = resolveJibrilVersion(getEnv("JIBRIL_VERSION", ""), getEnv("GITHUB_ACTION_REF", ""))
@@ -43550,9 +43559,6 @@ async function run() {
         }
 
         // Prevent accidental leakage of tokens in logs.
-        if (TOKEN !== "") {
-            setSecret(TOKEN)
-        }
         if (controlPlaneAuth.workflowToken !== "") {
             setSecret(controlPlaneAuth.workflowToken)
         }
@@ -43681,6 +43687,9 @@ async function run() {
 
             try {
                 const createdAgent = await controlPlaneClient.createAgent(createAgentInput)
+                if (TOKEN !== "" && (createdAgent.id.includes(TOKEN) || createdAgent.agent_token.includes(TOKEN))) {
+                    throw new Error("Control plane included the project token in the agent registration response")
+                }
                 AGENT_ID = createdAgent.id
                 AGENT_TOKEN = createdAgent.agent_token
             } catch (error) {
@@ -43717,6 +43726,9 @@ async function run() {
                     workflow_name: WORKFLOW,
                 })
 
+                if (TOKEN !== "" && networkPolicyYaml.includes(TOKEN)) {
+                    throw new Error("Control plane included the project token in the network policy")
+                }
                 validateNetworkPolicyYAML(networkPolicyYaml)
                 await promises_namespaceObject.writeFile(netpolicyPath, networkPolicyYaml)
             } catch (error) {
@@ -43736,7 +43748,6 @@ async function run() {
 
         // Set the environment variables for Jibril.
         process.env.GARNET_API_URL = API
-        process.env.GARNET_API_TOKEN = TOKEN
         process.env.GARNET_AGENT_TOKEN = AGENT_TOKEN
         process.env.GITHUB_WORKFLOW_FILE = getWorkflowFilePath()
 
@@ -43745,7 +43756,6 @@ async function run() {
 
         const garnetCredentialLines = buildGarnetCredentialLines({
             relayMode,
-            apiToken: TOKEN,
             agentToken: AGENT_TOKEN,
         })
 
@@ -43979,7 +43989,6 @@ TimeoutStopSec=${stopTimeoutValue}
 /**
  * @typedef {{
  *   relayMode: boolean
- *   apiToken: string
  *   agentToken: string
  * }} GarnetCredentialLinesInput
  */
@@ -43997,7 +44006,7 @@ function buildGarnetCredentialLines(input) {
         return ""
     }
 
-    return `GARNET_API_TOKEN=${input.apiToken}\nGARNET_AGENT_TOKEN=${input.agentToken}\n`
+    return `GARNET_AGENT_TOKEN=${input.agentToken}\n`
 }
 
 /**
@@ -44704,7 +44713,9 @@ const JIBRIL_PRESERVED_ENV_NAME_PATTERN = /^(?:(?:GARNET|JIBRIL|GITHUB|RUNNER|AI
  */
 function buildSudoPreserveEnvFlag(env = process.env) {
     const names = Object.keys(env)
-        .filter(name => env[name] !== undefined && JIBRIL_PRESERVED_ENV_NAME_PATTERN.test(name))
+        .filter(
+            name => name !== "GARNET_API_TOKEN" && env[name] !== undefined && JIBRIL_PRESERVED_ENV_NAME_PATTERN.test(name),
+        )
         .sort()
 
     if (names.length === 0) {
@@ -45050,6 +45061,18 @@ async function dumpJibrilLogs() {
     } catch (_) {}
 }
 
+;// CONCATENATED MODULE: ./src/project-token.js
+
+
+/** @returns {string} */
+function takeProjectTokenInput() {
+    const token = getInput("api_token")
+    delete process.env.INPUT_API_TOKEN
+    delete process.env.GARNET_API_TOKEN
+    if (token !== "") setSecret(token)
+    return token
+}
+
 ;// CONCATENATED MODULE: ./src/report-link.js
 const DEFAULT_JSON_PROFILE_FILE = "/var/log/jibril.profile.json"
 const DEFAULT_APP_BASE_URL = "https://app.garnet.ai"
@@ -45167,6 +45190,7 @@ function mapApiHostToAppHost(host) {
 
 
 
+
 // This is the main entry point for the action. It is called by the GitHub Actions
 // runtime. The action installs the Jibril security scanner and sets it up as a
 // systemd service. It retrieves the network policy for the repository and places
@@ -45189,6 +45213,8 @@ async function main() {
     }
 
     try {
+        const projectToken = takeProjectTokenInput()
+
         // Save debug state for later retrieval.
         const debug = getInput("debug") === "true"
         saveState("debug", debug ? "true" : "")
@@ -45204,9 +45230,6 @@ async function main() {
 
         const githubToken = getInput("github_token")
         saveState("githubToken", githubToken)
-
-        // Set inputs as environment variables for the action
-        process.env.GARNET_API_TOKEN = getInput("api_token")
 
         // gh attestation verify reads GITHUB_TOKEN during binary verification;
         // the post step reads the saved state to resolve the job status.
@@ -45254,7 +45277,7 @@ async function main() {
         saveState("profilerFile", profilerFile)
         saveState("jsonProfilerFile", jsonProfilerFile)
 
-        const jibrilStarted = await run()
+        const jibrilStarted = await run(projectToken)
         if (jibrilStarted) {
             saveState("jibrilStarted", "true")
         }
