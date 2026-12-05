@@ -11,7 +11,6 @@ test("credentialless runs warn, write a terminal summary, and never start record
     t.after(() => rm(directory, { recursive: true, force: true }))
     const summaryPath = join(directory, "summary.md")
     const overlay = {
-        GARNET_API_TOKEN: " \t ",
         GARNET_API_URL: "https://api.garnet.ai",
         ACTIONS_ID_TOKEN_REQUEST_URL: "",
         ACTIONS_ID_TOKEN_REQUEST_TOKEN: "",
@@ -35,7 +34,7 @@ test("credentialless runs warn, write a terminal summary, and never start record
         throw new Error("credentialless runs must not register an agent")
     })
 
-    assert.equal(await run(), false)
+    assert.equal(await run(" \t "), false)
     assert.equal(fetch.mock.callCount(), 0)
     assert.match(output, /::warning::Garnet skipped this Runtime Review/)
     assert.doesNotMatch(output, /::error::|Jibril did not start/)
@@ -47,7 +46,7 @@ test("credentialless runs warn, write a terminal summary, and never start record
 
     process.env.GITHUB_STEP_SUMMARY = directory
     output = ""
-    assert.equal(await run(), false)
+    assert.equal(await run(" \t "), false)
     assert.match(output, /::warning::Garnet skipped this Runtime Review/)
     assert.match(output, /job summary not written/)
     assert.doesNotMatch(output, /::error::|Jibril did not start/)
