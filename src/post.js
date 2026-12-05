@@ -13,6 +13,7 @@ import {
     waitForDelay,
 } from "./shared.js"
 import { getProfileJobName } from "./github-context.js"
+import { takeProjectTokenInput } from "./project-token.js"
 import { buildRunArtifact, readProfileJobIndex, resolveRunArtifactName, uploadRunArtifact } from "./run-artifact.js"
 import { readJibrilUnitState } from "./jibril-unit-state.js"
 import { ControlPlaneClient } from "./control-plane/client.js"
@@ -105,6 +106,7 @@ async function run() {
     }
 
     try {
+        const projectToken = takeProjectTokenInput()
         const jibrilStarted = core.getState("jibrilStarted") === "true"
         const agentID = core.getState("agentID")
         const agentToken = core.getState("agentToken")
@@ -204,7 +206,7 @@ async function run() {
         const relayProfile = profile === null ? null : profile.raw
 
         if (profile !== null) {
-            const envelopeID = await resolveProfileEnvelopeID(agentID)
+            const envelopeID = await resolveProfileEnvelopeID(agentID, projectToken)
             if (envelopeID !== "") {
                 // The raw on-disk Jibril profile has no control-plane envelope
                 // ID; wrapping it threads the ID into every render so the
@@ -518,15 +520,15 @@ function toAgentStoppedJobStatus(value) {
  * any missing credential, missing agent, ambiguity, or request failure
  * returns "" and the render keeps its existing linkless behavior.
  * @param {string} agentID
+ * @param {string} projectToken
  * @returns {Promise<string>}
  */
-async function resolveProfileEnvelopeID(agentID) {
+async function resolveProfileEnvelopeID(agentID, projectToken) {
     if (agentID === "") {
         return ""
     }
 
     const baseURL = resolveControlPlaneBaseURL()
-    const projectToken = firstNonEmptyString(core.getInput("api_token"), getEnv("GARNET_API_TOKEN"))
     const workflowToken = projectToken === "" ? await resolvePostWorkflowToken(baseURL) : ""
     if (projectToken === "" && workflowToken === "") {
         return ""

@@ -204,10 +204,10 @@ test("malformed payloads and missing event file: skip with the generic reason", 
 })
 
 test("relay: no Garnet credential is written to disk, not even an empty one", () => {
-    assert.equal(buildGarnetCredentialLines({ relayMode: true, apiToken: "tok", agentToken: "agent" }), "")
+    assert.equal(buildGarnetCredentialLines({ relayMode: true, agentToken: "agent" }), "")
     assert.equal(
-        buildGarnetCredentialLines({ relayMode: false, apiToken: "tok", agentToken: "agent" }),
-        "GARNET_API_TOKEN=tok\nGARNET_AGENT_TOKEN=agent\n",
+        buildGarnetCredentialLines({ relayMode: false, agentToken: "agent" }),
+        "GARNET_AGENT_TOKEN=agent\n",
     )
 })
 
