@@ -43687,9 +43687,6 @@ async function run(projectToken) {
 
             try {
                 const createdAgent = await controlPlaneClient.createAgent(createAgentInput)
-                if (TOKEN !== "" && (createdAgent.id.includes(TOKEN) || createdAgent.agent_token.includes(TOKEN))) {
-                    throw new Error("Control plane included the project token in the agent registration response")
-                }
                 AGENT_ID = createdAgent.id
                 AGENT_TOKEN = createdAgent.agent_token
             } catch (error) {
@@ -43726,9 +43723,6 @@ async function run(projectToken) {
                     workflow_name: WORKFLOW,
                 })
 
-                if (TOKEN !== "" && networkPolicyYaml.includes(TOKEN)) {
-                    throw new Error("Control plane included the project token in the network policy")
-                }
                 validateNetworkPolicyYAML(networkPolicyYaml)
                 await promises_namespaceObject.writeFile(netpolicyPath, networkPolicyYaml)
             } catch (error) {

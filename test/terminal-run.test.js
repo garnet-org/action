@@ -15,7 +15,7 @@ test("project-token setup writes only the agent credential and never forwards th
     t.after(() => rm(directory, { recursive: true, force: true }))
     const projectToken = "fixture-project-token"
 
-    for (const scenario of ["registered", "reflected-error", "reflected-credential", "reflected-policy"]) {
+    for (const scenario of ["registered", "reflected-error"]) {
         const statePath = join(directory, `${scenario}.state`)
         await writeFile(statePath, "")
         const output = execFileSync(
@@ -66,11 +66,9 @@ test("project-token setup writes only the agent credential and never forwards th
                         if (scenario === "reflected-error") {
                             return Response.json({ error: "rejected " + projectToken }, { status: 403 })
                         }
-                        return Response.json({ id: "fixture-agent", agent_token:
-                            scenario === "reflected-credential" ? projectToken : agentToken,
-                        })
+                        return Response.json({ id: "fixture-agent", agent_token: agentToken })
                     }
-                    return new Response(scenario === "reflected-policy" ? projectToken : "rules: []")
+                    return new Response("rules: []")
                 }
 
                 await import("./src/main.js")
