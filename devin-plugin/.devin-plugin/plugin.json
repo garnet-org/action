@@ -1,0 +1,25 @@
+{
+  "name": "garnet-runtime-review",
+  "displayName": "Garnet Runtime Review",
+  "description": "Let Devin check what its change ran in CI and where it connected, against main, before marking a PR ready",
+  "shortDescription": "Runtime evidence for pull requests",
+  "setup": {
+    "notice": "Recording needs a supported Linux CI job. Public repository profiles need no login; private profiles use Garnet device authorization and may still be unreadable through the MCP, so the App comment remains the record.",
+    "steps": [
+      "Install the Garnet GitHub App on the repositories where you want pull request comments.",
+      "Ask Devin to add Garnet Runtime Review to your repository's CI using the bundled install skill."
+    ]
+  },
+  "homepage": "https://www.garnet.ai",
+  "repository": "https://github.com/garnet-org/action",
+  "logo": "logo.svg",
+  "keywords": [
+    "Security",
+    "Development Tools"
+  ],
+  "mcpServers": {
+    "garnet": {
+      "url": "https://api.garnet.ai/api/v2/mcp"
+    }
+  }
+}
