@@ -37,7 +37,7 @@
     },
     "devDependencies": {
         "@types/node": "^26.6.11",
-        "@vercel/ncc": "^0.45.0",
+        "@vercel/ncc": "^0.45.1",
         "typescript": "^7.0.2"
     },
     "overrides": {
